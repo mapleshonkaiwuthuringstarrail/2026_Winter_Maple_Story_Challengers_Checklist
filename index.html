@@ -326,3 +326,405 @@
       color: var(--success);
       font-size: 15px;
       font-weight: 600;
+    }
+
+    /* 완료된 메할일 접이식 영역 */
+    .completed-section {
+      margin-top: 22px;
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .completed-toggle {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-checked);
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .completed-toggle:hover {
+      color: var(--text-main);
+      background: var(--surface);
+    }
+
+    .completed-toggle .arrow {
+      transition: transform 0.2s ease;
+    }
+
+    .completed-toggle.open .arrow {
+      transform: rotate(180deg);
+    }
+
+    .completed-list {
+      margin-top: 10px;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    /* 토스트 알림 */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 560px) {
+      .item {
+        padding: 13px 14px;
+        gap: 12px;
+      }
+      .item-content {
+        font-size: 14.5px;
+      }
+      .toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .btn-filter {
+        justify-content: center;
+      }
+      .toolbar-right {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .toolbar-right button {
+        text-align: center;
+        padding: 9px 6px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">2026 WINTER CHALLENGERS</div>
+      <h1>26년 메이플스토리 윈터 챌린저스 서버<br />메할일 순서 체크리스트</h1>
+      <p class="subtitle">체크 내역은 접속한 기기의 브라우저에 자동 저장됩니다.</p>
+    </header>
+
+    <div class="progress-card">
+      <div class="progress-top">
+        <span>전체 진행률</span>
+        <span class="progress-count" id="progressText">0 / 16 (0%)</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressBar"></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button type="button" class="btn-filter active" id="filterToggleBtn">👁️ 해야 할 일만 보기</button>
+      <div class="toolbar-right">
+        <button type="button" class="btn-share" id="shareBtn">🔗 링크 복사</button>
+        <button type="button" class="btn-daily" id="resetDailyBtn">☀️ 1번 초기화</button>
+        <button type="button" class="btn-reset" id="resetAllBtn">🔄 전체 초기화</button>
+      </div>
+    </div>
+
+    <!-- 해야 할 일 목록 -->
+    <ul class="checklist" id="checklist"></ul>
+
+    <!-- 완료된 메할일 (해야 할 일만 보기 모드일 때 하단에 표시) -->
+    <div class="completed-section" id="completedSection" style="display: none;">
+      <button type="button" class="completed-toggle" id="completedToggleBtn">
+        <span id="completedLabel">✅ 완료된 메할일 (0개)</span>
+        <span class="arrow">▾</span>
+      </button>
+      <ul class="checklist completed-list" id="completedList" style="display: none;"></ul>
+    </div>
+
+    <footer>
+      실수로 체크한 항목은 하단의 [완료된 메할일]을 펼쳐 다시 해제할 수 있습니다.
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CHECKLIST_ITEMS = [
+      { id: 1, daily: true, text: "(기본) 매일 2소재, 일퀘, 몬파 2회 +@" },
+      { id: 2, text: "모든 패스 구매하기 (제네시스 패스 플러스, 챌린저스 프리미엄 패스, 웰컴 메이플 패키지)" },
+      { id: 3, text: "캐릭터 생성" },
+      { id: 4, text: "하이퍼 블링크로 260레벨 달성 (부스터 11개까지 사용 가능)" },
+      { id: 5, text: "길드 가입하기" },
+      { id: 6, text: "6차 전직하기" },
+      { id: 7, text: "사냥용, 보스용 하이퍼스탯 설정하기" },
+      { id: 8, text: "(하이퍼 버닝 225레벨 보상) 레전드리 서큘레이터, 명예의 훈장 사용하여 보스용 1줄, 남으면 사냥용 1줄 뽑기" },
+      { id: 9, text: "이벤링 1티어 (어웨이크,테네브리스,슈프림) -> 드메 1줄 뽑기 or 주스탯 21% 이상 뜨면 킵" },
+      { id: 10, text: "핑크빛 성배 100~110급 경매장 구매" },
+      { id: 11, text: "윈터 카운트 다운 조각 다 받아서 환산주스탯 보고 스킬 올리기" },
+      { id: 12, text: "연합 퀘 깨기" },
+      { id: 13, text: "야누스 30레벨 받고 사냥 1시간 + @ (룬 마다 부스터 2개씩)" },
+      { id: 14, text: "이벤링 레전주문서 코인으로 사서 드메 1줄 or 주스탯 21%" },
+      { id: 15, text: "보약 보공 4레벨, 몬파 4레벨 찍기" },
+      { id: 16, text: "(연습모드) 노말 스우, 이지 루시드 잡기" }
+    ];
+
+    const STORAGE_KEY = "maple_2026_winter_challengers_checklist_v1";
+    const FILTER_KEY = "maple_2026_winter_challengers_hide_completed_v1";
+
+    function loadCheckedState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        return saved ? JSON.parse(saved) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveCheckedState(state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadFilterPreference() {
+      try {
+        const saved = localStorage.getItem(FILTER_KEY);
+        return saved === null ? true : saved === "true";
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function saveFilterPreference(hideCompleted) {
+      try {
+        localStorage.setItem(FILTER_KEY, String(hideCompleted));
+      } catch (e) {}
+    }
+
+    let checkedState = loadCheckedState();
+    let hideCompleted = loadFilterPreference();
+    let completedExpanded = false;
+    let toastTimer = null;
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2200);
+    }
+
+    function updateProgress() {
+      const total = CHECKLIST_ITEMS.length;
+      const completed = CHECKLIST_ITEMS.filter(item => checkedState[item.id]).length;
+      const percent = Math.round((completed / total) * 100);
+
+      const progressText = document.getElementById("progressText");
+      const progressBar = document.getElementById("progressBar");
+
+      progressText.textContent = `${completed} / ${total} (${percent}%)`;
+      progressBar.style.width = `${percent}%`;
+
+      if (completed === total) {
+        progressText.classList.add("complete");
+        progressBar.classList.add("complete");
+      } else {
+        progressText.classList.remove("complete");
+        progressBar.classList.remove("complete");
+      }
+    }
+
+    function createItemElement(item, isChecked) {
+      const li = document.createElement("li");
+      li.className = "item" + (item.daily ? " daily-item" : "") + (isChecked ? " checked" : "");
+      li.setAttribute("role", "checkbox");
+      li.setAttribute("aria-checked", isChecked);
+      li.tabIndex = 0;
+
+      const checkboxBox = document.createElement("div");
+      checkboxBox.className = "checkbox-box";
+      checkboxBox.innerHTML = `<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+      const content = document.createElement("div");
+      content.className = "item-content";
+
+      const numSpan = document.createElement("span");
+      numSpan.className = "item-num";
+      numSpan.textContent = `${item.id}.`;
+      content.appendChild(numSpan);
+
+      if (item.daily) {
+        const dailyBadge = document.createElement("span");
+        dailyBadge.className = "daily-tag";
+        dailyBadge.textContent = "매일";
+        content.appendChild(dailyBadge);
+      }
+
+      const textSpan = document.createElement("span");
+      textSpan.className = "item-text";
+      textSpan.textContent = item.text;
+      content.appendChild(textSpan);
+
+      li.appendChild(checkboxBox);
+      li.appendChild(content);
+
+      const toggle = () => {
+        const nextChecked = !checkedState[item.id];
+        checkedState[item.id] = nextChecked;
+        saveCheckedState(checkedState);
+        updateProgress();
+
+        // '해야 할 일만 보기'가 켜져 있고 새로 체크한 경우 부드럽게 사라진 뒤 이동
+        if (hideCompleted && nextChecked) {
+          li.classList.add("checked", "fading-out");
+          setTimeout(() => {
+            renderChecklist();
+          }, 210);
+        } else {
+          renderChecklist();
+        }
+      };
+
+      li.addEventListener("click", toggle);
+      li.addEventListener("keydown", (e) => {
+        if (e.key === " " || e.key === "Enter") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+
+      return li;
+    }
+
+    function renderChecklist() {
+      const listEl = document.getElementById("checklist");
+      const completedSection = document.getElementById("completedSection");
+      const completedListEl = document.getElementById("completedList");
+      const completedLabel = document.getElementById("completedLabel");
+      const completedToggleBtn = document.getElementById("completedToggleBtn");
+      const filterToggleBtn = document.getElementById("filterToggleBtn");
+
+      listEl.innerHTML = "";
+      completedListEl.innerHTML = "";
+
+      // 상단 필터 버튼 상태 반영
+      if (hideCompleted) {
+        filterToggleBtn.classList.add("active");
+        filterToggleBtn.textContent = "👁️ 해야 할 일만 보기";
+      } else {
+        filterToggleBtn.classList.remove("active");
+        filterToggleBtn.textContent = "📋 전체 목록 보기";
+      }
+
+      if (!hideCompleted) {
+        // 전체 보기: 원래 순서대로 모두 표시
+        completedSection.style.display = "none";
+        CHECKLIST_ITEMS.forEach(item => {
+          listEl.appendChild(createItemElement(item, Boolean(checkedState[item.id])));
+        });
+        return;
+      }
+
+      // 해야 할 일만 보기 모드
+      const todoItems = CHECKLIST_ITEMS.filter(item => !checkedState[item.id]);
+      const doneItems = CHECKLIST_ITEMS.filter(item => checkedState[item.id]);
+
+      if (todoItems.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty-state";
+        empty.textContent = "🎉 남은 메할일이 없습니다! 모두 완료하셨어요.";
+        listEl.appendChild(empty);
+      } else {
+        todoItems.forEach(item => {
+          listEl.appendChild(createItemElement(item, false));
+        });
+      }
+
+      if (doneItems.length > 0) {
+        completedSection.style.display = "block";
+        completedLabel.textContent = `✅ 완료된 메할일 (${doneItems.length}개)`;
+        completedToggleBtn.classList.toggle("open", completedExpanded);
+        completedListEl.style.display = completedExpanded ? "flex" : "none";
+
+        doneItems.forEach(item => {
+          completedListEl.appendChild(createItemElement(item, true));
+        });
+      } else {
+        completedSection.style.display = "none";
+        completedExpanded = false;
+      }
+    }
+
+    // 해야 할 일만 보기 / 전체 목록 보기 전환
+    document.getElementById("filterToggleBtn").addEventListener("click", () => {
+      hideCompleted = !hideCompleted;
+      saveFilterPreference(hideCompleted);
+      renderChecklist();
+      showToast(hideCompleted ? "해야 할 일만 표시합니다." : "완료 항목을 포함한 전체 목록을 표시합니다.");
+    });
+
+    // 완료된 메할일 접기/펼치기
+    document.getElementById("completedToggleBtn").addEventListener("click", () => {
+      completedExpanded = !completedExpanded;
+      renderChecklist();
+    });
+
+    document.getElementById("resetDailyBtn").addEventListener("click", () => {
+      checkedState[1] = false;
+      saveCheckedState(checkedState);
+      renderChecklist();
+      updateProgress();
+      showToast("1번(매일 숙제) 체크가 초기화되었습니다.");
+    });
+
+    document.getElementById("resetAllBtn").addEventListener("click", () => {
+      if (confirm("모든 체크리스트 항목을 초기화할까요?")) {
+        checkedState = {};
+        completedExpanded = false;
+        saveCheckedState(checkedState);
+        renderChecklist();
+        updateProgress();
+        showToast("전체 항목이 초기화되었습니다.");
+      }
+    });
+
+    document.getElementById("shareBtn").addEventListener("click", async () => {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("공유 링크가 클립보드에 복사되었습니다!");
+      } catch (e) {
+        prompt("아래 주소를 복사해 공유하세요:", url);
+      }
+    });
+
+    renderChecklist();
+    updateProgress();
+  </script>
+</body>
+</html>
